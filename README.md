@@ -1,95 +1,102 @@
-# Personal Assistant
+# Assist — Personal AI
 
-A Streamlit chat assistant powered by Groq. It can search Google with SearchApi and look up current weather with the free Open-Meteo APIs.
+A React chat interface backed by a Python API. The assistant can answer general questions with Groq, search the web with SearchApi, check current weather, and answer questions about uploaded PDF and CSV files. It does not use PostgreSQL or MCP Toolbox.
 
-## Requirements
+## What you need
 
 - Python 3.10 or newer
-- Git
-- A running PostgreSQL database
-- MCP Toolbox for Databases (Windows binary)
-- A Groq API key
-- A SearchApi API key (for web search)
+- Node.js 20 or newer
+- A Groq API key (required for chat)
+- An OpenAI API key (required for PDF/CSV uploads and embeddings)
+- A SearchApi API key (optional; required for web search)
 
-## Installation
+Weather lookups use Open-Meteo and do not require an API key. Browser location is optional and is requested only when you click **Use my location**.
 
-1. Clone the repository and open a terminal in the project folder:
+## Run locally on Windows
 
-   ```powershell
-   git clone https://github.com/omraj741/Assistant.git
-   cd Assistant
-   ```
+Open two PowerShell terminals in the project folder.
 
-2. Create and activate a virtual environment:
+### 1. Configure backend keys
 
-   ```powershell
-   py -3 -m venv .venv
-   .\.venv\Scripts\Activate.ps1
-   ```
-
-   If PowerShell blocks activation, run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` in that terminal and activate the environment again.
-
-3. Install the project dependencies:
-
-   ```powershell
-   python -m pip install --upgrade pip
-   python -m pip install -r requirement.txt
-   ```
-
-## Configure API keys
-
-1. Create your own keys:
-   - Groq: [Groq Console API Keys](https://console.groq.com/keys)
-   - SearchApi: [SearchApi](https://www.searchapi.io/)
-
-2. Create a `.env` file in the project root:
-
-   ```powershell
-   New-Item .env -ItemType File
-   ```
-
-3. Open `.env` and replace the placeholder values with your own keys:
-
-   ```dotenv
-   GROQ_API_KEY=your_groq_api_key
-   SEARCHAPI_API_KEY=your_searchapi_api_key
-   TOOLBOX_URL=http://127.0.0.1:5000
-   ```
-
-   `GROQ_API_KEY` is used by the Groq chat model. `SEARCHAPI_API_KEY` enables Google web search. `TOOLBOX_URL` is optional and defaults to the URL shown above. Weather lookups use Open-Meteo and do not require an API key.
-
-Keep `.env` private. It is excluded from Git; never commit or share your real API keys. If a key has been exposed, revoke it with its provider and create a replacement.
-
-## Run the app
-
-PostgreSQL requests require MCP Toolbox. Download the Windows AMD64 binary from the [MCP Toolbox releases](https://github.com/googleapis/mcp-toolbox/releases), or use this PowerShell command from the project root:
+If you do not already have a project-root `.env` file, create one from the example:
 
 ```powershell
-$VERSION = "1.17.0"
-curl.exe -o toolbox.exe "https://storage.googleapis.com/mcp-toolbox-for-databases/v$VERSION/windows/amd64/toolbox.exe"
+if (-not (Test-Path .env)) {
+  Copy-Item .env.example .env
+}
 ```
 
-Open a PowerShell terminal in the project root, set the connection values for your PostgreSQL database, and start the Toolbox server:
+Edit `.env` and add your own keys. Never commit or share this file.
+
+### 2. Install and start the Python API
+
+In the first terminal:
 
 ```powershell
-$env:POSTGRES_HOST = "localhost"
-$env:POSTGRES_PORT = "5432"
-$env:POSTGRES_DATABASE = "your_database"
-$env:POSTGRES_USER = "your_user"
-$env:POSTGRES_PASSWORD = "your_password"
-.\toolbox.exe --config "Apps/postgres_tools.yaml"
-```
-
-Keep that terminal running. In a second terminal, activate the virtual environment and start Streamlit:
-
-```powershell
+py -3 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-streamlit run Apps/Assistent.py
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+python -m uvicorn backend.app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-Streamlit prints a local URL in the terminal (usually `http://localhost:8501`). Open it in your browser to use the assistant. The Toolbox connection variables must be set in the terminal where its server runs; they are not read from the app's `.env` file.
+The API health check is at `http://127.0.0.1:8000/api/health`.
 
-## Troubleshooting
+### 3. Install and start the React frontend
 
-- If the app reports a missing API key, confirm `.env` is in the project root, the variable names match exactly, and the values are valid.
-- If a Python module is missing, activate the virtual environment and run `python -m pip install -r requirement.txt` again.
+In the second terminal:
+
+```powershell
+Set-Location frontend
+npm install
+npm run dev
+```
+
+Open the local URL printed by Vite, usually `http://localhost:5173`.
+
+## API and frontend configuration
+
+The Python API reads secrets from the project-root `.env` file or the deployment platform’s secret settings:
+
+```dotenv
+GROQ_API_KEY=your_groq_api_key
+GROQ_MODEL=openai/gpt-oss-20b
+SEARCHAPI_API_KEY=your_searchapi_api_key
+OPENAI_API_KEY=your_openai_api_key
+CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
+```
+
+`GROQ_API_KEY` is required for chat. `OPENAI_API_KEY` is needed only for file indexing. `SEARCHAPI_API_KEY` enables web search. Set `CORS_ORIGINS` to the exact deployed frontend origin when hosting the API and frontend separately.
+
+For a frontend hosted separately from the API, set `VITE_API_BASE_URL` in the frontend build environment to the API’s public HTTPS URL (for example, `https://api.example.com`). Do not put provider API keys in frontend environment variables.
+
+## Deploy
+
+The project can be deployed as two services:
+
+1. Deploy the Python API as a web service from the repository root.
+   - Build command: `pip install -r requirements.txt`
+   - Start command: `uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT`
+   - Configure `GROQ_API_KEY`, optional `SEARCHAPI_API_KEY`, optional `OPENAI_API_KEY`, and `CORS_ORIGINS` as private service variables.
+2. Deploy `frontend/` as a static Vite site.
+   - Build command: `npm install && npm run build`
+   - Publish directory: `dist`
+   - Set `VITE_API_BASE_URL` to the API’s HTTPS URL before building.
+
+Alternatively, run both services on one VPS and put an HTTPS reverse proxy in front of them. The API has no database dependency; uploaded-file indexes and chat sessions are held in server memory and expire after about an hour. They are lost when the API restarts, so this setup is intended for a single API instance. Add persistent storage and user authentication before relying on it for durable or multi-user history.
+
+The API limits uploads to 10 MB per file and CSVs to 10,000 rows. Uploaded PDF/CSV content is sent to OpenAI’s embedding API to enable file search. The API does not include sign-in or request rate limiting; before making it publicly available, add access controls and usage limits to protect your service-provider quotas. CORS settings alone are not authentication.
+
+## Tests
+
+```powershell
+python -m pip install -r requirements-dev.txt
+python -m pytest
+```
+
+Build-check the frontend:
+
+```powershell
+Set-Location frontend
+npm run build
+```

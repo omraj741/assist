@@ -1,0 +1,70 @@
+from uuid import uuid4
+
+from fastapi.testclient import TestClient
+
+from backend.app import assistant
+from backend.app.main import app
+
+
+client = TestClient(app)
+
+
+def test_health_endpoint() -> None:
+    response = client.get("/api/health")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
+
+
+def test_chat_explains_missing_groq_key(monkeypatch) -> None:
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    assistant._get_model.cache_clear()
+    try:
+        response = client.post(
+            f"/api/sessions/{uuid4()}/chat",
+            json={"messages": [{"role": "user", "content": "Hello"}]},
+        )
+    finally:
+        assistant._get_model.cache_clear()
+
+    assert response.status_code == 503
+    assert "GROQ_API_KEY" in response.json()["detail"]
+
+
+def test_chat_requires_last_message_from_user() -> None:
+    response = client.post(
+        f"/api/sessions/{uuid4()}/chat",
+        json={"messages": [{"role": "assistant", "content": "Hello"}]},
+    )
+    assert response.status_code == 422
+    assert "last chat message" in response.json()["detail"]
+
+
+def test_chat_rejects_oversized_conversation_history() -> None:
+    messages = [
+        {"role": role, "content": "x" * 16_000}
+        for role in ("user", "assistant", "user", "assistant", "user")
+    ]
+    response = client.post(
+        f"/api/sessions/{uuid4()}/chat",
+        json={"messages": messages},
+    )
+    assert response.status_code == 413
+    assert "conversation is too long" in response.json()["detail"]
+
+
+def test_pdf_endpoint_rejects_non_pdf_files() -> None:
+    response = client.post(
+        f"/api/sessions/{uuid4()}/documents",
+        files=[("files", ("notes.txt", b"not a PDF", "text/plain"))],
+    )
+    assert response.status_code == 400
+    assert "Only .pdf files" in response.json()["detail"]
+
+
+def test_pdf_endpoint_reports_invalid_pdf() -> None:
+    response = client.post(
+        f"/api/sessions/{uuid4()}/documents",
+        files=[("files", ("broken.pdf", b"not a PDF", "application/pdf"))],
+    )
+    assert response.status_code == 400
+    assert "Could not read the PDFs" in response.json()["detail"]
