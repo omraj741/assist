@@ -7,18 +7,16 @@ import {
   ArrowUp,
   Check,
   CircleHelp,
-  CloudSun,
   FileText,
-  Globe2,
   LoaderCircle,
   MapPin,
-  MessageSquareText,
   Paperclip,
   Plus,
   RefreshCw,
   Sparkles,
   Table2,
   Trash2,
+  Upload,
   X,
 } from "lucide-react";
 import {
@@ -37,13 +35,6 @@ const STORAGE_KEYS = {
   session: "assist.session",
   messages: "assist.messages",
 };
-
-const suggestions = [
-  { icon: Globe2, text: "Find the latest news about AI" },
-  { icon: CloudSun, text: "What's the weather in Tokyo?" },
-  { icon: FileText, text: "Help me understand a document" },
-  { icon: Table2, text: "Summarize my spreadsheet" },
-];
 
 function readMessages(): ChatMessage[] {
   try {
@@ -257,66 +248,46 @@ function App() {
   return (
     <main className="app-shell">
       <aside className="sidebar">
-        <div className="brand-row">
-          <div className="brand-mark"><Sparkles size={18} /></div>
-          <span>assist</span>
-          <span className="brand-beta">PERSONAL AI</span>
-        </div>
+        <h2 className="sidebar-title">
+          Document knowledge
+          <span title="Uploaded files are temporary and tied to this browser session.">
+            <CircleHelp size={15} />
+          </span>
+        </h2>
 
-        <button className="new-chat-button" onClick={() => void onNewChat()}>
-          <Plus size={17} />
-          <span>New conversation</span>
-          <span className="shortcut">⌘ K</span>
-        </button>
-
-        <div className="sidebar-section">
-          <div className="section-label">YOUR WORKSPACE</div>
-          <div className="workspace-item active">
-            <MessageSquareText size={17} />
-            <span>Assistant</span>
-            <span className="active-dot" />
-          </div>
-        </div>
-
-        <div className="sidebar-section knowledge-section">
-          <div className="section-label">
-            <span>KNOWLEDGE</span>
-            <span title="Files are temporary and tied to this browser session.">
-              <CircleHelp size={14} />
-            </span>
-          </div>
+        <section className="upload-section">
+          <label>Upload PDF documents</label>
           <button
             className="upload-card"
             onClick={() => pdfInputRef.current?.click()}
             disabled={isUploading}
           >
-            <span className="upload-icon pdf"><FileText size={17} /></span>
-            <span className="upload-copy">
-              <strong>PDF documents</strong>
-              <small>{documents.length ? `${documents.length} indexed` : "Add files to ask about"}</small>
+            <span className="upload-control">
+              <span className="upload-action"><Upload size={15} /> Upload</span>
+              <span className="upload-size">10 MB per file · PDF</span>
             </span>
-            <Plus size={16} className="upload-plus" />
           </button>
           {documents.length > 0 && (
             <div className="file-chip-list">
               {documents.map((name) => <span className="file-chip" key={name}>{name}</span>)}
-              <button className="icon-button small" aria-label="Clear PDF documents" onClick={() => void onClearDocuments()}>
+              <button className="icon-button small clear-files" aria-label="Clear PDF documents" onClick={() => void onClearDocuments()}>
                 <Trash2 size={14} />
               </button>
             </div>
           )}
+        </section>
 
+        <section className="upload-section">
+          <label>Upload a CSV file</label>
           <button
             className="upload-card"
             onClick={() => csvInputRef.current?.click()}
             disabled={isUploading}
           >
-            <span className="upload-icon csv"><Table2 size={17} /></span>
-            <span className="upload-copy">
-              <strong>CSV spreadsheet</strong>
-              <small>{csv ? `${csv.rows.toLocaleString()} rows indexed` : "Analyze your data"}</small>
+            <span className="upload-control">
+              <span className="upload-action"><Upload size={15} /> Upload</span>
+              <span className="upload-size">10 MB per file · CSV</span>
             </span>
-            <Plus size={16} className="upload-plus" />
           </button>
           {csv && (
             <div className="csv-file-card">
@@ -369,29 +340,11 @@ function App() {
               )}
             </div>
           )}
-        </div>
+        </section>
 
-        <div className="sidebar-spacer" />
-        <div className="location-card">
-          <div className="location-card-top">
-            <span className={`location-icon ${location ? "ready" : ""}`}>
-              {location ? <Check size={16} /> : <MapPin size={16} />}
-            </span>
-            <div>
-              <strong>{location ? "Location enabled" : "Local weather"}</strong>
-              <small>{location ? "Used for weather and city lookups" : "Shared only when you choose"}</small>
-            </div>
-          </div>
-          <button className="location-button" onClick={onUseLocation}>
-            {location ? "Refresh location" : "Use my location"}
-            <RefreshCw size={13} />
-          </button>
-          {locationMessage && <p className="location-message">{locationMessage}</p>}
-        </div>
         <div className="sidebar-footer">
           <span className={`connection-indicator ${apiReady ? "connected" : apiReady === false ? "disconnected" : ""}`} />
-          <span>{apiReady ? "API connected" : apiReady === false ? "API unavailable" : "Checking API..."}</span>
-          <span className="footer-version">v1.0</span>
+          <span>{apiReady ? "Assistant connected" : apiReady === false ? "Assistant offline" : "Connecting..."}</span>
         </div>
 
         <input
@@ -412,46 +365,42 @@ function App() {
       </aside>
 
       <section className="main-panel">
-        <header className="topbar">
-          <div className="topbar-title">
-            <span className="mobile-brand"><Sparkles size={16} /> assist</span>
-            <span className="topbar-divider" />
-            <span>Personal assistant</span>
-            <span className="model-badge"><span /> Groq · GPT OSS</span>
+        <header className="assistant-heading">
+          <div>
+            <h1>I'm your personal assistant</h1>
+            <p>Ask me about your files, the web, or anything on your mind.</p>
           </div>
-          <div className="topbar-actions">
-            <button className="icon-button mobile-location" title="Use my location" aria-label="Use my location" onClick={onUseLocation}>
-              <MapPin size={16} />
-            </button>
-            <span className={`api-status ${apiReady ? "online" : apiReady === false ? "offline" : ""}`}>
-              <span /> {apiReady ? "Online" : apiReady === false ? "Offline" : "Connecting"}
-            </span>
+          <div className="heading-actions">
             {messages.length > 0 && (
-              <button className="icon-button clear-chat" title="Start a new conversation" onClick={() => void onNewChat()}>
-                <Trash2 size={16} />
+              <button className="new-chat-button" onClick={() => void onNewChat()}>
+                <Plus size={15} />
+                New conversation
               </button>
             )}
           </div>
         </header>
 
-        <div className={`conversation ${isEmpty ? "empty-conversation" : ""}`}>
-          {isEmpty ? (
-            <div className="welcome">
-              <div className="welcome-orb"><Sparkles size={24} /></div>
-              <div className="eyebrow"><span /> YOUR PERSONAL AI</div>
-              <h1>A little help goes<br />a long way.</h1>
-              <p>Ask a question, explore an idea, or bring a file to work through together.</p>
-              <div className="suggestion-grid">
-                {suggestions.map(({ icon: Icon, text }) => (
-                  <button className="suggestion-card" key={text} onClick={() => void submitMessage(text)} disabled={isUploading || isSending}>
-                    <Icon size={17} />
-                    <span>{text}</span>
-                    <ArrowUp size={14} className="suggestion-arrow" />
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : (
+        <section className="location-notice">
+          <div className={`location-notice-icon ${location ? "detected" : ""}`}>
+            {location ? <Check size={16} /> : <MapPin size={16} />}
+          </div>
+          <div className="location-notice-copy">
+            <strong>{location ? "Current location detected." : "Location is optional."}</strong>
+            <p>
+              {location
+                ? "Location is ready for weather and city questions. Ask “What is my location?” to find your approximate city."
+                : "Share your location when you want local weather or city information."}
+            </p>
+            {locationMessage && <p className="location-message">{locationMessage}</p>}
+          </div>
+          <button className="location-button" onClick={onUseLocation}>
+            {location ? "Refresh location" : "Use my location"}
+            <RefreshCw size={14} />
+          </button>
+        </section>
+
+        <div className="conversation">
+          {!isEmpty && (
             <div className="message-list">
               {messages.map((message, index) => (
                 <article className={`message-row ${message.role}`} key={`${index}-${message.role}`}>
@@ -498,7 +447,7 @@ function App() {
               value={input}
               onChange={(event) => setInput(event.target.value)}
               onKeyDown={onInputKeyDown}
-              placeholder="Ask anything…"
+              placeholder="Ask me anything:"
               rows={1}
               aria-label="Message"
               disabled={isSending || isUploading}
