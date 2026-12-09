@@ -74,6 +74,26 @@ def test_chat_passes_shared_location_to_assistant(monkeypatch) -> None:
     assert response.json()["answer"] == "Your approximate city is Pune."
 
 
+def test_chat_returns_clear_answer_when_reverse_geocoding_fails(monkeypatch) -> None:
+    def fail_lookup(latitude, longitude):
+        raise assistant.requests.Timeout("request timed out")
+
+    monkeypatch.setattr(assistant, "_get_city_name_from_coordinates", fail_lookup)
+    response = client.post(
+        f"/api/sessions/{uuid4()}/chat",
+        json={
+            "messages": [{"role": "user", "content": "What city am I in?"}],
+            "location": {"latitude": 0, "longitude": 0},
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["answer"] == (
+        "I couldn't look up your city right now. Please try again shortly, "
+        "or ask about a city by name."
+    )
+
+
 def test_pdf_endpoint_rejects_non_pdf_files() -> None:
     response = client.post(
         f"/api/sessions/{uuid4()}/documents",

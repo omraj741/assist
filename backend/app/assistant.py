@@ -210,10 +210,20 @@ def _answer_location_question(
     if _is_location_question(query):
         if not location:
             return "Your location has not been shared. Use the location button, or ask about a city."
-        city_name = _get_city_name_from_coordinates(
-            location["latitude"],
-            location["longitude"],
-        )
+        try:
+            city_name = _get_city_name_from_coordinates(
+                location["latitude"],
+                location["longitude"],
+            )
+        except requests.RequestException as error:
+            logger.warning(
+                "Reverse geocoding failed (%s).",
+                type(error).__name__,
+            )
+            return (
+                "I couldn't look up your city right now. Please try again shortly, "
+                "or ask about a city by name."
+            )
         if not city_name:
             return "I couldn't determine a city for your shared location. You can ask about a city by name."
         return f"Your approximate city is {city_name}."
