@@ -3,6 +3,7 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 
 from backend.app import assistant
+from backend.app import main
 from backend.app.main import app
 
 
@@ -50,6 +51,27 @@ def test_chat_rejects_oversized_conversation_history() -> None:
     )
     assert response.status_code == 413
     assert "conversation is too long" in response.json()["detail"]
+
+
+def test_chat_passes_shared_location_to_assistant(monkeypatch) -> None:
+    received = {}
+
+    def fake_answer_question(messages, session, location):
+        received["location"] = location
+        return "Your approximate city is Pune."
+
+    monkeypatch.setattr(main, "answer_question", fake_answer_question)
+    response = client.post(
+        f"/api/sessions/{uuid4()}/chat",
+        json={
+            "messages": [{"role": "user", "content": "my location"}],
+            "location": {"latitude": 18.52, "longitude": 73.85},
+        },
+    )
+
+    assert response.status_code == 200
+    assert received["location"] == {"latitude": 18.52, "longitude": 73.85}
+    assert response.json()["answer"] == "Your approximate city is Pune."
 
 
 def test_pdf_endpoint_rejects_non_pdf_files() -> None:

@@ -167,6 +167,80 @@ def _get_city_name_from_coordinates(latitude: float, longitude: float) -> str | 
     return ", ".join(parts)
 
 
+def _is_location_question(query: str) -> bool:
+    lowered = query.lower().replace("’", "'")
+    return any(
+        re.search(pattern, lowered)
+        for pattern in (
+            r"\bwhere\s+am\s+i(?:\s+located)?\b",
+            r"\bwhat(?:'s| is)\s+my\s+(?:current\s+)?location\b",
+            r"\bmy\s+(?:current\s+)?location\b",
+            r"\bwhat\s+(?:city|town)\s+am\s+i\s+in\b",
+            r"\bwhich\s+city\s+am\s+i\s+in\b",
+            r"\bwhat\s+is\s+my\s+city\b",
+        )
+    )
+
+
+def _is_weather_question(query: str) -> bool:
+    return bool(
+        re.search(
+            r"\b(?:weather|temperature|temp|outside|out\s+side|rain|wind|humidity)\b",
+            query,
+            flags=re.IGNORECASE,
+        )
+    )
+
+
+def _has_explicit_weather_place(query: str) -> bool:
+    return bool(
+        re.search(
+            r"\b(?:in|for|near|at)\s+(?!my\b|here\b|there\b|outside\b|today\b|"
+            r"tomorrow\b|now\b|currently\b|the\b|me\b)[a-z]",
+            query,
+            flags=re.IGNORECASE,
+        )
+    )
+
+
+def _answer_location_question(
+    query: str,
+    location: dict[str, float] | None,
+) -> str | None:
+    if _is_location_question(query):
+        if not location:
+            return "Your location has not been shared. Use the location button, or ask about a city."
+        city_name = _get_city_name_from_coordinates(
+            location["latitude"],
+            location["longitude"],
+        )
+        if not city_name:
+            return "I couldn't determine a city for your shared location. You can ask about a city by name."
+        return f"Your approximate city is {city_name}."
+
+    if _is_weather_question(query) and not _has_explicit_weather_place(query):
+        if not location:
+            return "I don't have your location yet. Use the location button or ask about a city."
+        place = "your shared location"
+        try:
+            city_name = _get_city_name_from_coordinates(
+                location["latitude"],
+                location["longitude"],
+            )
+        except requests.RequestException:
+            logger.exception("Could not look up the city for the shared location.")
+        else:
+            if city_name:
+                place = city_name
+        return _get_weather_at_coordinates(
+            location["latitude"],
+            location["longitude"],
+            place,
+        )
+
+    return None
+
+
 def _build_tools(
     session: AssistantSession,
     location: dict[str, float] | None,
@@ -253,6 +327,21 @@ def answer_question(
     session: AssistantSession,
     location: dict[str, float] | None,
 ) -> str:
+    latest_user_message = next(
+        (
+            message["content"]
+            for message in reversed(messages)
+            if message.get("role") == "user"
+        ),
+        "",
+    )
+    location_or_weather_answer = _answer_location_question(
+        latest_user_message,
+        location,
+    )
+    if location_or_weather_answer is not None:
+        return location_or_weather_answer
+
     model = _get_model()
     tools = _build_tools(session, location)
     system_prompt = (

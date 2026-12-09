@@ -48,3 +48,52 @@ def test_assistant_builds_tools_and_returns_agent_response(monkeypatch) -> None:
         "get_weather",
         "get_current_location",
     }
+
+
+def test_location_question_uses_shared_coordinates_without_llm(monkeypatch) -> None:
+    def fail_model():
+        raise AssertionError("LLM should not be called")
+
+    monkeypatch.setattr(
+        assistant,
+        "_get_city_name_from_coordinates",
+        lambda latitude, longitude: "Pune, Maharashtra, India",
+    )
+    monkeypatch.setattr(assistant, "_get_model", fail_model)
+
+    answer = assistant.answer_question(
+        [{"role": "user", "content": "my location"}],
+        AssistantSession(),
+        {"latitude": 18.52, "longitude": 73.85},
+    )
+
+    assert answer == "Your approximate city is Pune, Maharashtra, India."
+
+
+def test_weather_question_uses_shared_coordinates_and_city(monkeypatch) -> None:
+    def fail_model():
+        raise AssertionError("LLM should not be called")
+
+    weather_calls = []
+    monkeypatch.setattr(
+        assistant,
+        "_get_city_name_from_coordinates",
+        lambda latitude, longitude: "Pune, Maharashtra, India",
+    )
+    monkeypatch.setattr(
+        assistant,
+        "_get_weather_at_coordinates",
+        lambda latitude, longitude, place: weather_calls.append(
+            (latitude, longitude, place)
+        ) or "Sunny, 25°C.",
+    )
+    monkeypatch.setattr(assistant, "_get_model", fail_model)
+
+    answer = assistant.answer_question(
+        [{"role": "user", "content": "what is weather out side"}],
+        AssistantSession(),
+        {"latitude": 18.52, "longitude": 73.85},
+    )
+
+    assert answer == "Sunny, 25°C."
+    assert weather_calls == [(18.52, 73.85, "Pune, Maharashtra, India")]
